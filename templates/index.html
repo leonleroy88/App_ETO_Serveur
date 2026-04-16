@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ETO Controller</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body>
+
+    <header class="header-top">
+        <div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 2rem; color: var(--info);">◈</span>
+                <h1>Contrôleur Molettes ETO</h1>
+            </div>
+            <p class="subtitle">2× MX-28AR · Calibration Zéro · Arduino + Interface Web</p>
+        </div>
+
+        <div style="display: flex; gap: 1rem; align-items: center;">
+            <!-- Config Dynamixel -->
+            <div class="panel-box" style="gap: 10px; padding: 8px 12px;">
+                <div>
+                    <label class="label">Port DXL</label>
+                    <input type="text" id="dxl-port" value="COM4" class="mono-input" style="width: 70px;">
+                </div>
+                <div>
+                    <label class="label">Baud</label>
+                    <select id="dxl-baud" class="mono-input" style="width: 100px;">
+                        <option value="9600">9600</option>
+                        <option value="57600" selected>57600</option>
+                        <option value="115200">115200</option>
+                        <option value="1000000">1000000</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Config Arduino -->
+            <div class="panel-box arduino-box" style="gap: 10px; padding: 8px 12px;">
+                <div>
+                    <label class="label">Port ARD</label>
+                    <input type="text" id="ard-port" value="COM5" class="mono-input" style="width: 70px;">
+                </div>
+                <span style="font-size: 1.2rem; color: var(--arduino);">🎮</span>
+            </div>
+
+            <!-- Bouton connexion -->
+            <button class="btn" id="btn-connect" onclick="connectHardware()"
+                style="background: var(--info); height: 48px; min-width: 140px; font-size: 0.95rem;">
+                CONNECTER
+            </button>
+
+            <!-- Status -->
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="status-dot" id="global-status-dot"></span>
+                <div class="mono" style="font-size: 0.85rem;">
+                    <div class="bold" id="global-status-text">Déconnecté</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="main-grid">
+
+        <!-- ══ MOTEUR 3 ══════════════════════════════════════════ -->
+        <div class="motor-card">
+            <div class="card-header">
+                <div>
+                    <h2><span class="status-dot" id="dot-3"></span>Molette ETO 1</h2>
+                    <p class="subtitle mono">MX-28AR · ID 3</p>
+                </div>
+            </div>
+
+            <div class="dashboard-split">
+                <div class="knob-container">
+                    <span class="label">Position Temps Réel</span>
+                    <div class="knob-visual">
+                        <div class="needle-container" id="needle-3">
+                            <div class="needle" style="background: var(--m1);"></div>
+                        </div>
+                        <div class="knob-center" style="border-color: var(--m1);"></div>
+                    </div>
+                    <div class="knob-value mono bold" id="val-3">0.0°</div>
+                </div>
+
+                <div class="control-panel">
+                    <!-- Calibration -->
+                    <div class="panel-box">
+                        <div>
+                            <div class="bold">Calibration Zéro</div>
+                            <div class="label" style="color: var(--warn);" id="zero-status-3">Non calibré</div>
+                        </div>
+                        <button class="btn btn-m1" onclick="zeroMotor(3)">MISE À ZÉRO</button>
+                    </div>
+
+                    <!-- Limites -->
+                    <div class="panel-box" style="flex-direction: column; align-items: stretch; padding: 0.75rem;">
+                        <span class="label">LIMITES ANGULAIRES</span>
+                        <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px;">
+                            <input type="number" id="min-3" value="-90" class="small-input">
+                            <span style="font-size: 0.9rem;">à</span>
+                            <input type="number" id="max-3" value="90" class="small-input">
+                            <span style="font-size: 0.9rem;">°</span>
+                            <button class="btn-icon" onclick="updateLimits(3)" style="background: var(--m1);">✓</button>
+                        </div>
+                    </div>
+
+                    <!-- Slider -->
+                    <div class="panel-box" style="flex-direction: column; align-items: stretch;">
+                        <span class="label">Commande Angulaire</span>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span class="mono" style="font-size:0.8rem;" id="slider-val-3">0.0°</span>
+                            <input type="range" id="slider-3" min="-90" max="90" value="0" step="0.5"
+                                style="accent-color: var(--m1); flex:1;">
+                        </div>
+                        <button class="btn btn-m1" onclick="applyMotor(3)">► APPLIQUER</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="metrics-row">
+                <div class="metric">
+                    <span style="font-size: 1.5rem;">🌡</span>
+                    <div>
+                        <div class="label">Température</div>
+                        <div class="mono bold" id="temp-3">— °C</div>
+                    </div>
+                </div>
+                <div class="metric">
+                    <span style="font-size: 1.5rem;">⚡</span>
+                    <div>
+                        <div class="label">Couple</div>
+                        <div class="mono bold" id="load-3">— %</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ══ MOTEUR 4 ══════════════════════════════════════════ -->
+        <div class="motor-card">
+            <div class="card-header">
+                <div>
+                    <h2><span class="status-dot" id="dot-4"></span>Molette ETO 2 🎮</h2>
+                    <p class="subtitle mono">MX-28AR · ID 4 · Arduino</p>
+                </div>
+            </div>
+
+            <div class="dashboard-split">
+                <div class="knob-container">
+                    <span class="label">Position Temps Réel</span>
+                    <div class="knob-visual">
+                        <div class="needle-container" id="needle-4">
+                            <div class="needle" style="background: var(--m2);"></div>
+                        </div>
+                        <div class="knob-center" style="border-color: var(--m2);"></div>
+                    </div>
+                    <div class="knob-value mono bold" id="val-4">0.0°</div>
+                </div>
+
+                <div class="control-panel">
+                    <!-- Calibration -->
+                    <div class="panel-box">
+                        <div>
+                            <div class="bold">Calibration Zéro</div>
+                            <div class="label" style="color: var(--warn);" id="zero-status-4">Non calibré</div>
+                        </div>
+                        <button class="btn btn-m2" onclick="zeroMotor(4)">MISE À ZÉRO</button>
+                    </div>
+
+                    <!-- Statut Arduino -->
+                    <div class="panel-box arduino-box">
+                        <div>
+                            <div class="bold">Contrôle Arduino</div>
+                            <div class="label" id="ard-status-4">■ STOP</div>
+                        </div>
+                        <span style="font-size: 1.5rem; color: var(--arduino);">🎮</span>
+                    </div>
+
+                    <!-- Limites -->
+                    <div class="panel-box" style="flex-direction: column; align-items: stretch; padding: 0.75rem;">
+                        <span class="label">LIMITES ANGULAIRES</span>
+                        <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px;">
+                            <input type="number" id="min-4" value="-45" class="small-input">
+                            <span style="font-size: 0.9rem;">à</span>
+                            <input type="number" id="max-4" value="45" class="small-input">
+                            <span style="font-size: 0.9rem;">°</span>
+                            <button class="btn-icon" onclick="updateLimits(4)" style="background: var(--m2);">✓</button>
+                        </div>
+                    </div>
+
+                    <!-- Slider -->
+                    <div class="panel-box" style="flex-direction: column; align-items: stretch;">
+                        <span class="label">Commande Angulaire</span>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span class="mono" style="font-size:0.8rem;" id="slider-val-4">0.0°</span>
+                            <input type="range" id="slider-4" min="-45" max="45" value="0" step="0.5"
+                                style="accent-color: var(--m2); flex:1;">
+                        </div>
+                        <button class="btn btn-m2" onclick="applyMotor(4)">► APPLIQUER</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="metrics-row">
+                <div class="metric">
+                    <span style="font-size: 1.5rem;">🌡</span>
+                    <div>
+                        <div class="label">Température</div>
+                        <div class="mono bold" id="temp-4">— °C</div>
+                    </div>
+                </div>
+                <div class="metric">
+                    <span style="font-size: 1.5rem;">⚡</span>
+                    <div>
+                        <div class="label">Couple</div>
+                        <div class="mono bold" id="load-4">— %</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Retour à zéro global -->
+    <div style="padding: 0 2rem 2rem 2rem;">
+        <button class="btn btn-global" onclick="globalZero()">◎ RETOUR À LA POSITION INITIALE</button>
+    </div>
+
+    <!-- Debug Arduino -->
+    <footer class="footer-debug mono">
+        <span style="color: var(--arduino); font-weight: bold;">🎮 Arduino →</span>
+        <span id="debug-btn1">BTN1: —</span>
+        <span id="debug-btn2">BTN2: —</span>
+        <span id="debug-pot">POT: —</span>
+        <span id="debug-mode" style="margin-left: 12px; font-weight:bold;">■ STOP</span>
+    </footer>
+
+    <script>
+        const socket = io();
+
+        // ══ PROTECTION SLIDER ════════════════════════════════════
+        // Empêche la télémétrie d'écraser le slider pendant qu'on le bouge
+        const sliderDragging = { 3: false, 4: false };
+        const sliderTimers   = { 3: null,  4: null  };
+
+        [3, 4].forEach(id => {
+            const slider = document.getElementById(`slider-${id}`);
+
+            // Pendant le glissement
+            slider.addEventListener('input', () => {
+                sliderDragging[id] = true;
+                if (sliderTimers[id]) clearTimeout(sliderTimers[id]);
+                // Mise à jour de l'affichage local uniquement
+                const v = parseFloat(slider.value);
+                document.getElementById(`slider-val-${id}`).innerText =
+                    (v >= 0 ? '+' : '') + v.toFixed(1) + '°';
+                updateNeedle(id, v);
+            });
+
+            // 600 ms après avoir lâché → on autorise la télémétrie à reprendre
+            slider.addEventListener('change', () => {
+                if (sliderTimers[id]) clearTimeout(sliderTimers[id]);
+                sliderTimers[id] = setTimeout(() => {
+                    sliderDragging[id] = false;
+                }, 600);
+            });
+        });
+
+        // ══ CONNEXION ════════════════════════════════════════════
+        function connectHardware() {
+            const dxl     = document.getElementById('dxl-port').value;
+            const dxlBaud = document.getElementById('dxl-baud').value;
+            const ard     = document.getElementById('ard-port').value;
+            const btn     = document.getElementById('btn-connect');
+
+            if (btn.innerText === "DÉCONNECTER") {
+                socket.emit('disconnect_hardware');
+                return;
+            }
+
+            btn.innerText = "CONNEXION...";
+            btn.disabled  = true;
+
+            socket.emit('connect_hardware', {
+                dxl_port: dxl,
+                dxl_baud: dxlBaud,
+                ard_port: ard
+            });
+        }
+
+        socket.on('connection_status', (data) => {
+            const btn        = document.getElementById('btn-connect');
+            const statusText = document.getElementById('global-status-text');
+            const dot        = document.getElementById('global-status-dot');
+
+            btn.disabled = false;
+
+            if (data.status === 'success') {
+                btn.innerText        = "DÉCONNECTER";
+                btn.style.background = "var(--danger)";
+                statusText.innerText = "Connecté";
+                dot.classList.add('online');
+                if (data.motors) {
+                    document.getElementById('dot-3').classList.toggle('online', data.motors[3].online);
+                    document.getElementById('dot-4').classList.toggle('online', data.motors[4].online);
+                }
+            } else if (data.status === 'disconnected') {
+                btn.innerText        = "CONNECTER";
+                btn.style.background = "var(--info)";
+                statusText.innerText = "Déconnecté";
+                dot.classList.remove('online');
+                document.getElementById('dot-3').classList.remove('online');
+                document.getElementById('dot-4').classList.remove('online');
+            } else if (data.status === 'error') {
+                btn.innerText        = "CONNECTER";
+                btn.style.background = "var(--info)";
+                alert("Erreur de connexion: " + data.msg);
+            }
+        });
+
+        socket.on('error', (data) => { alert(data.msg); });
+
+        socket.on('zero_confirmed', (data) => {
+            const el = document.getElementById(`zero-status-${data.id}`);
+            el.innerText    = `Calibré @ ${data.position} ticks`;
+            el.style.color  = "var(--success)";
+            // Remet le slider à 0 et débloque la télémétrie
+            document.getElementById(`slider-${data.id}`).value = 0;
+            updateSliderDisplay(data.id, 0);
+            sliderDragging[data.id] = false;
+        });
+
+        socket.on('limits_updated', (data) => {
+            // Synchronise les attributs min/max du slider
+            const slider = document.getElementById(`slider-${data.id}`);
+            slider.min = data.min;
+            slider.max = data.max;
+            // Restreint la valeur courante si besoin
+            const cur = parseFloat(slider.value);
+            const clamped = Math.max(data.min, Math.min(data.max, cur));
+            slider.value = clamped;
+            updateSliderDisplay(data.id, clamped);
+        });
+
+        socket.on('global_zero_done', () => {
+            [3, 4].forEach(id => {
+                document.getElementById(`slider-${id}`).value = 0;
+                updateSliderDisplay(id, 0);
+                updateNeedle(id, 0);
+                sliderDragging[id] = false;
+            });
+        });
+
+        // ══ FONCTIONS DE CONTRÔLE ════════════════════════════════
+        function updateNeedle(id, angle) {
+            document.getElementById(`needle-${id}`).style.transform = `rotate(${angle}deg)`;
+        }
+
+        function updateSliderDisplay(id, angle) {
+            const sign = angle >= 0 ? '+' : '';
+            document.getElementById(`slider-val-${id}`).innerText =
+                `${sign}${parseFloat(angle).toFixed(1)}°`;
+            document.getElementById(`val-${id}`).innerText =
+                `${sign}${parseFloat(angle).toFixed(1)}°`;
+        }
+
+        function applyMotor(id) {
+            const angle = parseFloat(document.getElementById(`slider-${id}`).value);
+            socket.emit('apply_angle', { id: id, angle: angle });
+        }
+
+        function zeroMotor(id) {
+            socket.emit('zero_motor', { id: id });
+        }
+
+        function globalZero() {
+            socket.emit('global_zero');
+        }
+
+        function updateLimits(id) {
+            const minVal = parseFloat(document.getElementById(`min-${id}`).value);
+            const maxVal = parseFloat(document.getElementById(`max-${id}`).value);
+            if (minVal >= maxVal) {
+                alert("Min doit être < Max");
+                return;
+            }
+            socket.emit('update_limits', { id: id, min: minVal, max: maxVal });
+        }
+
+        // ══ DONNÉES ARDUINO ══════════════════════════════════════
+        socket.on('arduino_data', (data) => {
+            // Debug
+            const c1 = data.btn1 ? 'var(--success)' : 'var(--text3)';
+            const c2 = data.btn2 ? 'var(--success)' : 'var(--text3)';
+            const d1 = document.getElementById('debug-btn1');
+            const d2 = document.getElementById('debug-btn2');
+            d1.innerText = `BTN1: ${data.btn1 ? 'ON ▮' : 'off'}`;
+            d1.style.color = c1;
+            d2.innerText = `BTN2: ${data.btn2 ? 'ON ▮' : 'off'}`;
+            d2.style.color = c2;
+            document.getElementById('debug-pot').innerText  = `POT: ${data.pot}`;
+
+            // Mode affiché
+            const mode  = data.mode || '■ STOP';
+            const modeEl = document.getElementById('debug-mode');
+            const ardEl  = document.getElementById('ard-status-4');
+            modeEl.innerText = mode;
+            ardEl.innerText  = mode;
+            const isMoving = mode !== '■ STOP';
+            modeEl.style.color = isMoving ? 'var(--arduino)' : 'var(--text3)';
+            ardEl.style.color  = isMoving ? 'var(--arduino)' : 'var(--text3)';
+        });
+
+        // Mise à jour du slider depuis Arduino (position incrémentale)
+        socket.on('arduino_position_update', (data) => {
+            const id    = data.id;
+            const angle = data.angle;
+            // On force la mise à jour du slider car c'est l'Arduino qui commande
+            sliderDragging[id] = false;
+            document.getElementById(`slider-${id}`).value = angle;
+            updateSliderDisplay(id, angle);
+            updateNeedle(id, angle);
+        });
+
+        // ══ TÉLÉMÉTRIE ═══════════════════════════════════════════
+        socket.on('telemetry', (data) => {
+            const id = data.id;
+
+            if (data.temp !== null && data.temp !== undefined) {
+                document.getElementById(`temp-${id}`).innerText = `${data.temp} °C`;
+            }
+
+            if (data.load_pct !== null && data.load_pct !== undefined) {
+                const loadEl = document.getElementById(`load-${id}`);
+                loadEl.innerText = `${data.load_pct}% ${data.direction}`;
+                if (data.load_pct > 80)      loadEl.style.color = 'var(--danger)';
+                else if (data.load_pct > 60) loadEl.style.color = 'var(--warn)';
+                else                          loadEl.style.color = 'var(--text)';
+            }
+
+            // Angle réel — ne touche au slider QUE si l'utilisateur ne le bouge pas
+            if (data.angle !== null && data.angle !== undefined) {
+                updateNeedle(id, data.angle);
+                document.getElementById(`val-${id}`).innerText =
+                    (data.angle >= 0 ? '+' : '') + data.angle.toFixed(1) + '°';
+
+                if (!sliderDragging[id]) {
+                    document.getElementById(`slider-${id}`).value = data.angle;
+                    document.getElementById(`slider-val-${id}`).innerText =
+                        (data.angle >= 0 ? '+' : '') + data.angle.toFixed(1) + '°';
+                }
+            }
+        });
+    </script>
+</body>
+</html>
